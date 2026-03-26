@@ -24,34 +24,41 @@ router.post("/recipes/generate", async (req, res) => {
   const mealTypes = getMealTypes(mealsPerDay);
   const caloriesPerMeal = distributeCalories(dailyCalorieGoal, mealsPerDay);
 
-  const mealList = mealTypes.map((type, i) => `${type}:${caloriesPerMeal[i]}kcal`).join(", ");
+  const mealList = mealTypes.map((type, i) => `${type}: ${caloriesPerMeal[i]} kcal`).join(", ");
   const ingredientList = ingredients.join(", ");
 
-  const prompt = `Create ${mealsPerDay} recipes using ONLY these ingredients (plus water): ${ingredientList}.
+  const prompt = `You are a recipe creator. Create ${mealsPerDay} meal recipes for one day.
 
-Meals needed: ${mealList}
-Total: ${dailyCalorieGoal} kcal
+Available ingredients (you may use any subset of these, plus water): ${ingredientList}
 
-Rules:
-- Use ONLY the listed ingredients and water. No exceptions.
-- Each recipe calories must match the target.
+STRICT RULE: Each recipe must ONLY use ingredients from the available list above (water is always allowed). Do NOT add any other ingredients.
 
-Return ONLY this JSON (no markdown):
-{"recipes":[{"name":"...","mealType":"breakfast|lunch|dinner|snack","calories":400,"protein":20,"carbs":50,"fat":10,"ingredients":[{"name":"egg","amount":"2 large"}],"instructions":["Step 1","Step 2"],"prepTime":5,"cookTime":15}],"totalCalories":${dailyCalorieGoal}}`;
+Meals to create: ${mealList}
+Total daily calories: ${dailyCalorieGoal} kcal
+
+Respond with ONLY valid JSON, no markdown, no explanation:
+{"recipes":[{"name":"Recipe Name","mealType":"breakfast","calories":600,"protein":30,"carbs":70,"fat":15,"ingredients":[{"name":"chicken breast","amount":"150g"}],"instructions":["Step 1 description","Step 2 description"],"prepTime":10,"cookTime":20}],"totalCalories":${dailyCalorieGoal}}`;
 
   try {
-    const completion = await openai.chat.completions.create({
+    // Use streaming to keep the connection alive and avoid proxy timeouts
+    const stream = await openai.chat.completions.create({
       model: "gpt-5-mini",
       messages: [{ role: "user", content: prompt }],
-      max_completion_tokens: 4096,
+      max_completion_tokens: 8192,
+      stream: true,
     });
 
-    const content = completion.choices[0]?.message?.content ?? "";
+    let fullContent = "";
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta?.content;
+      if (delta) {
+        fullContent += delta;
+      }
+    }
 
     let parsedJson: any;
     try {
-      // Try to extract JSON from the response — handles markdown code fences and raw JSON
-      const stripped = content
+      const stripped = fullContent
         .replace(/^```(?:json)?\s*/im, "")
         .replace(/\s*```\s*$/im, "")
         .trim();
@@ -59,8 +66,8 @@ Return ONLY this JSON (no markdown):
       const jsonStr = jsonMatch?.[0] ?? stripped;
       parsedJson = JSON.parse(jsonStr);
     } catch {
-      req.log.error({ content }, "Failed to parse AI response");
-      res.status(500).json({ error: "Failed to parse AI response. Try again." });
+      req.log.error({ content: fullContent }, "Failed to parse AI response");
+      res.status(500).json({ error: "Failed to parse AI response. Please try again." });
       return;
     }
 

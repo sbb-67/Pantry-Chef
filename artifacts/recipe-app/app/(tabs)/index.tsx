@@ -149,7 +149,7 @@ export default function GenerateScreen() {
               <Feather name="shopping-bag" size={32} color={Colors.textMuted} />
               <Text style={styles.emptyText}>No ingredients added yet</Text>
               <Text style={styles.emptySubtext}>
-                Add what you have and we'll find recipes that only use those
+                Add what you have — recipes will only use ingredients from your list
               </Text>
             </View>
           ) : (
@@ -173,7 +173,7 @@ export default function GenerateScreen() {
           <View style={styles.hint}>
             <Feather name="info" size={14} color={Colors.textMuted} />
             <Text style={styles.hintText}>
-              Recipes will only use ingredients you listed (+ water)
+              Recipes will only draw from your ingredient list — not every ingredient needs to be used
             </Text>
           </View>
         )}
