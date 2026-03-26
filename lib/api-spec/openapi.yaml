@@ -1,22 +1,24 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Recipe Planner API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: recipes
+    description: Recipe operations
+  - name: profile
+    description: User profile operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +26,131 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /recipes/generate:
+    post:
+      operationId: generateRecipes
+      tags: [recipes]
+      summary: Generate recipes from ingredients
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateRecipesRequest"
+      responses:
+        "200":
+          description: Generated recipes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateRecipesResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /recipes:
+    get:
+      operationId: getSavedRecipes
+      tags: [recipes]
+      summary: Get all saved recipes
+      responses:
+        "200":
+          description: List of saved recipes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedRecipesResponse"
+  /recipes/save:
+    post:
+      operationId: saveRecipe
+      tags: [recipes]
+      summary: Save a recipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveRecipeRequest"
+      responses:
+        "200":
+          description: Saved recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedRecipe"
+  /recipes/{id}:
+    delete:
+      operationId: deleteRecipe
+      tags: [recipes]
+      summary: Delete a saved recipe
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+  /recipes/{id}/rate:
+    post:
+      operationId: rateRecipe
+      tags: [recipes]
+      summary: Rate a saved recipe
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateRecipeRequest"
+      responses:
+        "200":
+          description: Updated recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedRecipe"
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get user profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    put:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +160,213 @@ components:
           type: string
       required:
         - status
-
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
+    Ingredient:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: string
+      required:
+        - name
+        - amount
+    Recipe:
+      type: object
+      properties:
+        name:
+          type: string
+        mealType:
+          type: string
+          enum: [breakfast, lunch, dinner, snack]
+        calories:
+          type: integer
+        protein:
+          type: number
+        carbs:
+          type: number
+        fat:
+          type: number
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ingredient"
+        instructions:
+          type: array
+          items:
+            type: string
+        prepTime:
+          type: integer
+        cookTime:
+          type: integer
+      required:
+        - name
+        - mealType
+        - calories
+        - protein
+        - carbs
+        - fat
+        - ingredients
+        - instructions
+        - prepTime
+        - cookTime
+    SavedRecipe:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        mealType:
+          type: string
+        calories:
+          type: integer
+        protein:
+          type: number
+        carbs:
+          type: number
+        fat:
+          type: number
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ingredient"
+        instructions:
+          type: array
+          items:
+            type: string
+        prepTime:
+          type: integer
+        cookTime:
+          type: integer
+        rating:
+          type: integer
+          nullable: true
+        savedAt:
+          type: string
+      required:
+        - id
+        - name
+        - mealType
+        - calories
+        - protein
+        - carbs
+        - fat
+        - ingredients
+        - instructions
+        - prepTime
+        - cookTime
+        - savedAt
+    GenerateRecipesRequest:
+      type: object
+      properties:
+        ingredients:
+          type: array
+          items:
+            type: string
+        dailyCalorieGoal:
+          type: integer
+        mealsPerDay:
+          type: integer
+      required:
+        - ingredients
+        - dailyCalorieGoal
+        - mealsPerDay
+    GenerateRecipesResponse:
+      type: object
+      properties:
+        recipes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Recipe"
+        totalCalories:
+          type: integer
+      required:
+        - recipes
+        - totalCalories
+    SaveRecipeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        mealType:
+          type: string
+        calories:
+          type: integer
+        protein:
+          type: number
+        carbs:
+          type: number
+        fat:
+          type: number
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ingredient"
+        instructions:
+          type: array
+          items:
+            type: string
+        prepTime:
+          type: integer
+        cookTime:
+          type: integer
+      required:
+        - name
+        - mealType
+        - calories
+        - protein
+        - carbs
+        - fat
+        - ingredients
+        - instructions
+        - prepTime
+        - cookTime
+    RateRecipeRequest:
+      type: object
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+      required:
+        - rating
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        dailyCalorieGoal:
+          type: integer
+        mealsPerDay:
+          type: integer
+        updatedAt:
+          type: string
+      required:
+        - id
+        - dailyCalorieGoal
+        - mealsPerDay
+        - updatedAt
+    UpdateProfileRequest:
+      type: object
+      properties:
+        dailyCalorieGoal:
+          type: integer
+        mealsPerDay:
+          type: integer
+      required:
+        - dailyCalorieGoal
+        - mealsPerDay
