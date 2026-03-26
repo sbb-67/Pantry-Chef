@@ -21,65 +21,54 @@ router.post("/recipes/generate", async (req, res) => {
   }
 
   const { ingredients, dailyCalorieGoal, mealsPerDay } = parsed.data;
-
   const mealTypes = getMealTypes(mealsPerDay);
   const caloriesPerMeal = distributeCalories(dailyCalorieGoal, mealsPerDay);
 
-  const prompt = `You are a nutritionist and chef. Generate exactly ${mealsPerDay} recipes for a full day of meals.
+  const mealList = mealTypes.map((type, i) => `${type}:${caloriesPerMeal[i]}kcal`).join(", ");
+  const ingredientList = ingredients.join(", ");
 
-CRITICAL CONSTRAINTS:
-1. You may ONLY use ingredients from this exact list: ${ingredients.join(", ")}
-2. Water is the ONLY additional ingredient allowed
-3. Do NOT suggest any spices, oils, condiments, or other ingredients not in the list
-4. Each recipe MUST use ONLY ingredients from the provided list (plus water)
+  const prompt = `Create ${mealsPerDay} recipes using ONLY these ingredients (plus water): ${ingredientList}.
 
-The meals should be:
-${mealTypes.map((type, i) => `- ${type}: approximately ${caloriesPerMeal[i]} calories`).join("\n")}
+Meals needed: ${mealList}
+Total: ${dailyCalorieGoal} kcal
 
-Total daily calories must sum to exactly ${dailyCalorieGoal} calories.
+Rules:
+- Use ONLY the listed ingredients and water. No exceptions.
+- Each recipe calories must match the target.
 
-Return a JSON object with this exact structure:
-{
-  "recipes": [
-    {
-      "name": "Recipe Name",
-      "mealType": "breakfast|lunch|dinner|snack",
-      "calories": 450,
-      "protein": 25.5,
-      "carbs": 45.0,
-      "fat": 12.3,
-      "ingredients": [
-        {"name": "ingredient from list", "amount": "100g"}
-      ],
-      "instructions": ["Step 1...", "Step 2..."],
-      "prepTime": 10,
-      "cookTime": 20
-    }
-  ],
-  "totalCalories": ${dailyCalorieGoal}
-}
+Return ONLY this JSON (no markdown):
+{"recipes":[{"name":"...","mealType":"breakfast|lunch|dinner|snack","calories":400,"protein":20,"carbs":50,"fat":10,"ingredients":[{"name":"egg","amount":"2 large"}],"instructions":["Step 1","Step 2"],"prepTime":5,"cookTime":15}],"totalCalories":${dailyCalorieGoal}}`;
 
-Return ONLY valid JSON, no markdown or explanation.`;
-
-  const completion = await openai.chat.completions.create({
-    model: "gpt-5-mini",
-    messages: [{ role: "user", content: prompt }],
-    max_completion_tokens: 8192,
-  });
-
-  const content = completion.choices[0]?.message?.content ?? "";
-
-  let parsed_json: any;
   try {
-    const jsonMatch = content.match(/\{[\s\S]*\}/);
-    parsed_json = JSON.parse(jsonMatch?.[0] ?? content);
-  } catch {
-    req.log.error({ content }, "Failed to parse AI response");
-    res.status(500).json({ error: "Failed to parse AI response" });
-    return;
-  }
+    const completion = await openai.chat.completions.create({
+      model: "gpt-5-mini",
+      messages: [{ role: "user", content: prompt }],
+      max_completion_tokens: 4096,
+    });
 
-  res.json(parsed_json);
+    const content = completion.choices[0]?.message?.content ?? "";
+
+    let parsedJson: any;
+    try {
+      // Try to extract JSON from the response — handles markdown code fences and raw JSON
+      const stripped = content
+        .replace(/^```(?:json)?\s*/im, "")
+        .replace(/\s*```\s*$/im, "")
+        .trim();
+      const jsonMatch = stripped.match(/\{[\s\S]*\}/);
+      const jsonStr = jsonMatch?.[0] ?? stripped;
+      parsedJson = JSON.parse(jsonStr);
+    } catch {
+      req.log.error({ content }, "Failed to parse AI response");
+      res.status(500).json({ error: "Failed to parse AI response. Try again." });
+      return;
+    }
+
+    res.json(parsedJson);
+  } catch (err: any) {
+    req.log.error({ err }, "OpenAI call failed");
+    res.status(500).json({ error: "AI generation failed. Please try again." });
+  }
 });
 
 router.get("/recipes", async (req, res) => {
@@ -128,13 +117,15 @@ router.post("/recipes/:id/rate", async (req, res) => {
 });
 
 function getMealTypes(count: number): string[] {
-  const all = ["breakfast", "lunch", "dinner", "snack"];
-  if (count === 1) return ["lunch"];
-  if (count === 2) return ["breakfast", "dinner"];
-  if (count === 3) return ["breakfast", "lunch", "dinner"];
-  if (count === 4) return ["breakfast", "lunch", "snack", "dinner"];
-  if (count === 5) return ["breakfast", "snack", "lunch", "snack", "dinner"];
-  return ["breakfast", "snack", "lunch", "snack", "dinner", "snack"];
+  const all: Record<number, string[]> = {
+    1: ["lunch"],
+    2: ["breakfast", "dinner"],
+    3: ["breakfast", "lunch", "dinner"],
+    4: ["breakfast", "lunch", "snack", "dinner"],
+    5: ["breakfast", "snack", "lunch", "snack", "dinner"],
+    6: ["breakfast", "snack", "lunch", "snack", "dinner", "snack"],
+  };
+  return all[count] ?? all[3];
 }
 
 function distributeCalories(total: number, count: number): number[] {
