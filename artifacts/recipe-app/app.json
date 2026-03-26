@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Ingredient Recipe Planner",
-    "slug": "recipe-app",
+    "name": "What's in my fridge?",
+    "slug": "whatsinmyfridge",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "recipe-app",
+    "scheme": "whatsinmyfridge",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -14,9 +14,12 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.whatsinmyfridge.app"
     },
-    "android": {},
+    "android": {
+      "package": "com.whatsinmyfridge.app"
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
